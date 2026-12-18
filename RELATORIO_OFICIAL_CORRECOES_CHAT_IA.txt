@@ -1,0 +1,249 @@
+RELATORIO OFICIAL DE PASSAGEM - CHAT/AGENTE HEN-IA
+Repositorio: helisibot/hen-IDEffffffff
+Data: 2026-12-17
+Branch na passagem: main
+Objetivo: permitir que outra inteligencia continue a partir do estado real do projeto,
+sem confundir correcoes confirmadas com ideias apenas planejadas.
+
+========================================
+ESTADO ATUAL - RESUMO
+========================================
+
+A IA da IDE ja possui:
+- chat persistente por projeto em .hen/ia/chat_historico.json;
+- memoria compacta em .hen/ia/memoria.json e historico.json;
+- memoria separada do agente hen? em .hen/ia/hen_interrogacao/;
+- provedores OpenAI-compatible, OpenRouter e Ollama;
+- chamadas estruturadas e fallback textual HEN-*;
+- leitura, criacao, edicao, patch, delecao, busca, git e execucao;
+- aprovacao de operacoes protegidas;
+- continuacao baseada no resultado real das ferramentas;
+- diagnosticos atuais do editor enviados como contexto;
+- bloqueio de sintaxe Python em arquivo direto;
+- janela limitada do historico enviada aos provedores;
+- borda visivel em torno do campo de entrada do chat.
+
+Esse estado nao significa que a IA foi validada integralmente em uma execucao PySide6.
+
+========================================
+CORRECOES ENTREGUES E ENVIADAS
+========================================
+
+1. Diagnosticos do editor
+Commit relacionado: 6c1e79b.
+- O caminho ativo e os diagnosticos de lint/importacao sao enviados ao prompt.
+- O estado modificado/no-salvo tambem entra no contexto.
+- Comandos Python diretos com erro de sintaxe sao bloqueados antes da execucao.
+
+Confirmado:
+- modulo compilado e testes focados passaram.
+
+Ainda nao confirmado:
+- sincronizacao visual completa apos cada edicao automatizada.
+
+2. Chamadas estruturadas
+- IAWorker oferece read_file, list_files, search_files, write_file, edit_file,
+  apply_patch, delete_file, run_command, run_python_script, run_powershell,
+  git_command, list_packages e install_package.
+- As chamadas sao adaptadas para as tarefas locais existentes.
+- Ollama envia tools em /api/chat.
+- OpenAI-compatible envia tools no fluxo Chat Completions.
+- Provedores sem suporte voltam ao fallback textual HEN-*.
+
+Confirmado por codigo e testes:
+- conversao de chamadas;
+- detecao de provedores sem suporte;
+- preservacao da aprovacao local.
+
+Nao confirmado na instalacao real:
+- cada modelo emitira chamadas estruturadas de forma consistente.
+
+3. Historico e contexto
+Commits: 2f3a7e2.
+- A conversa visual continua completa no chat.
+- chat_historico.json persiste no maximo 80 mensagens nao-sistema.
+- O modelo recebe no maximo 24 mensagens recentes por requisicao.
+- Cada mensagem enviada ao modelo pode ser cortada em 12.000 caracteres.
+- Se houver erro de limite de contexto, a janela cai para 12 e depois 6 mensagens.
+- O system prompt permanece separado da conversa e pode ser reduzido em caso de erro.
+
+Confirmado:
+- 14 testes focados passaram.
+- O arquivo historico carregado pelo ultimo log continha exatamente 80 mensagens.
+
+Nao confirmado:
+- o tamanho real de todas as mensagens em tokens de cada provedor;
+- o limite exato de 5937 tokens encontrado no OpenRouter depende da conta/modelo.
+
+4. Falhas de provedores
+Commits: 8c1ac03 e 2f3a7e2.
+- in_flight_budget_exhausted nao dispara repeticao no mesmo provedor.
+- erro de prompt grande reduz o contexto antes de uma nova tentativa.
+- resposta vazia tenta uma vez no mesmo provedor.
+- timeout nao tenta automaticamente outros provedores.
+- erro local de httpx/OpenAI nao tenta outros provedores.
+
+Confirmado pelo ultimo log:
+- o fallback anterior enviava Helise, Grena, Vibe e continuava para outros nomes
+  mesmo quando a falha era de ambiente ou credito simultaneo;
+- o ultimo log mostrou que Vibe conseguiu responder depois de duas falhas de httpx.
+
+Confirmado por teste:
+- 15 testes focados passaram apos a classificacao de erro.
+
+Nao confirmado:
+- o comportamento completo com credito recuperado ou pago.
+
+5. Falhas locais de httpx/OpenAI
+Commit: e10e208.
+- httpx e OpenAI agora sao carregados antes da criacao dos workers externos.
+- falhas "partially initialized", "circular import", "module not found",
+  "no module named" e dependencia nao carregada sao classificadas como locais.
+- a cadeia mostra uma unica mensagem clara e nao consome outros provedores.
+
+Confirmado:
+- modulo compilado e teste focado passou.
+
+6. Campo de entrada do chat
+Commit: 3158213.
+- Adicionada borda de 1px ao redor do container da caixa de texto.
+- Borda usa TODAS_BORDAS.
+- Cantos: 6px.
+- Atualizacao de tema reaplica fundo e borda.
+
+Confirmado:
+- py_compile passou.
+- diff visual no codigo confirmado.
+
+Nao confirmado:
+- aparencia real no PySide6 do usuario.
+
+7. Historico de ferramentas
+- chamadas com resultado agora continuam o loop apos a ferramenta.
+- leitura necessaria nao conclui pedido que tambem exige edicao ou execucao.
+- o resultado da ferramenta fica no historico como etapa operativa.
+
+Limitacao conhecida:
+- IDs nativos tool_call_id/tool_call_result ainda nao sao preservados em todas
+  as plataformas como no formato original do provedor.
+- o historico pode perder parte da semantica estruturada ao converter tudo em texto.
+
+8. Terminal
+- o terminal pode enviar saida para o painel da IA.
+- o contexto detecta erro e marca reparo do terminal como pendente.
+- o botao de envio foi conectado ao host e ao PainelIA.
+
+Confirmado por codigo:
+- adaptador, host e injetor recebem a saida.
+
+Nao confirmado:
+- fluxo real no terminal do usuario apos atualizacoes posteriores.
+
+========================================
+EVIDENCIA DO ULTIMO LOG REAL
+========================================
+
+Log analisado: 2026-12-17, sessao iniciada 00:28:33.
+
+O que aconteceu:
+- a IA carregou o projeto CAL com 8 arquivos indexados;
+- o historico persistiu com 80 mensagens;
+- Helise falhou por circular import de httpx;
+- Grena falhou pela mesma falha local;
+- Vibe respondeu 120 caracteres e reduziu max_tokens para 2048;
+- uma resposta posterior chegou vazia;
+- tres edicoes falharam em uma tentativa;
+- uma leitura posterior do mesmo arquivo obteve 2827 caracteres;
+- dois EDITAR foram executados com sucesso;
+- o contador de erros caiu de 6 para 4;
+- RUN python main.py terminou como sucesso;
+- uma leitura mostrou o arquivo com 2850 caracteres;
+- o ultimo 402 in_flight_budget_exhausted chegou durante uma nova requisicao.
+
+Interpretacao:
+- o agente consegue ler, editar, registrar resultado e executar;
+- o codigo nao esta validado para resolver todos os erros ainda;
+- o historico nao ficou ilimitado: 80 mensagens foi o limite persistido confirmado;
+- a circular import de httpx era uma falha local anterior aos provedores;
+- o 402 posterior era limite de conta/concorrencia, nao um erro de sintaxe.
+
+========================================
+O QUE AINDA ESTA PENDENTE
+========================================
+
+Prioridade 1 - validacao integrada sem consumo de credito
+1. Abrir Ollama local e testar modelo llama3.2.
+2. Confirmar se ollama esta respondendo pelo endpoint /api/chat.
+3. Testar read_file -> edit_file -> run_command no modelo local.
+4. Confirmar que a resposta vazia nao deixa o chat sem mensagem util.
+5. Confirmar que timeout de Ollama nao inicia fallback externo.
+
+Prioridade 2 - garantir que nenhuma chamada estrutural falhe
+1. Testar tool_calls no Ollama real.
+2. Testar tool_calls no OpenRouter real com credito/restauracao.
+3. Testar chat_completions com OpenAI direto.
+4. Preservar historico nativo de tool_call/tool result sem texto ambiguo.
+5. Validar modelos Anthropic e Gemini somente com adaptador nativo ou via OpenRouter.
+
+Prioridade 3 - robustez de edicao
+1. Testar write_file em arquivo existente.
+2. Confirmar backup e confirmacao antes da sobrescricao.
+3. Evitar que tres substituicoes do mesmo trecho sejam enviadas seguidas.
+4. Confirmar que edit_file falha quando old nao existe no arquivo atual.
+5. Atualizar os diagnosticos imediatamente apos cada edicao.
+
+Prioridade 4 - execucao
+1. Cobrir python -m, python -c e scripts fora da raiz.
+2. Diferenciar erro de sintaxe, runtime e dependencia ausente.
+3. Nao repetir RUN depois de patch sem analisar traceback.
+4. Confirmar timeout e cancelamento em scripts Python.
+5. Confirmar isolamento real e documentar que nao existe sandbox de SO.
+
+Prioridade 5 - fallback
+1. Implementar atraso/pausa apos in_flight_budget_exhausted.
+2. Nunca enviar o mesmo turno simultaneamente para varios provedores.
+3. Mostrar Retry-After 120 claramente.
+4. Remover provedores indisponiveis da cadeia enquanto o turno atual estiver ativo.
+
+Prioridade 6 - interface
+1. Testar a borda do input no Windows/PySide6.
+2. Corrigir o aviso repetido Could not parse stylesheet de QFrame.
+3. Testar os popups com Enter/Esc.
+4. Confirmar responsividade em historico com 80 mensagens.
+
+========================================
+COMPORTAMENTO ESPERADO APOS A OUTRA IA CONTINUAR
+========================================
+
+Nao comece por reescrever o motor inteiro.
+Leia o ultimo commit enviado e execute primeiro os testes focados.
+Nao use o documento antigo como prova de implementacao.
+Nao confunda "implementado no codigo" com "testado no aplicativo".
+Nao adicione uma nova camada de memoria antes de validar a janela existente.
+Nao repita fornecedores quando a falha for local, timeout ou limite simultaneo.
+Nao declare sucesso sem resultado real de ferramenta.
+Nao mova ou apague arquivos alheios sem autorizacao.
+
+Sequencia recomendada:
+1. git status e git log.
+2. unittest focado da IA.
+3. py_compile dos modulos alterados.
+4. teste Ollama local.
+5. teste integrado de leitura, edicao, diagnostico e execucao.
+6. somente entao alterar fallback ou protocolo.
+
+========================================
+COMMITS RELEVANTES DA PASSAGEM
+========================================
+
+6c1e79b - diagnosticos do editor e bloqueio de sintaxe;
+8c1ac03 - limite de contexto e fallback;
+9cafee3 - remocao de caches Python rastreados;
+2f3a7e2 - janela limitada de 24 mensagens e 80 persistidas;
+e10e208 - falha local httpx/OpenAI sem fallback;
+3158213 - borda no campo de entrada do chat.
+
+Commits posteriores do repositorio tambem podem afetar outros motores:
+- 17b3e59 - fechar Saida e reduzir limites do painel inferior;
+- 05ba7e9 - botoes de navegacao por linhas no Diff;
+- 62f9e95 - navegacao no Diff.

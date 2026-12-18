@@ -1,0 +1,32 @@
+Registro da tarefa - SAC
+
+O que foi feito:
+- Renomeada a configuração de fábrica nucleo.json para sac.json; Ctrl+7 e o
+  menu Configurações agora abrem as preferências globais do SAC.
+- As preferências existentes do SAC e as configurações legadas são mescladas
+  sem sobrescrever o arquivo legado. A migração evita copiar defaults por cima
+  de uma instalação antiga e também lê o backup legado.
+- O botão Atualizar cabeçalhos agora segue as opções do SAC: nome/caminho,
+  texto personalizado ou ambos, com opção de linha em branco.
+- O texto personalizado usa o prefixo "# SAC:" para permitir atualizações
+  futuras sem remover comentários que não pertencem ao SAC.
+- Documentação e atalhos foram atualizados; foi adicionado teste para migração
+  e comportamento/idempotência dos cabeçalhos.
+
+Testes/resultados reais:
+- python -m unittest discover -s tests -v: 41 testes passaram.
+- python -m py_compile nos módulos alterados: passou. Emitiu apenas um
+  SyntaxWarning preexistente em Main_window/base.py:2226 sobre return em finally.
+- CONFIGURA_/sac.json foi lido com o parser da IDE e os defaults de cabeçalho
+  foram confirmados.
+- git diff --check: passou sem erros.
+
+Não foi possível verificar:
+- A execução visual do SAC e o atalho Ctrl+7; PySide6 não está instalado
+  neste ambiente.
+- A migração na instalação/AppData real do usuário.
+
+Pendências:
+- Validar na instalação Windows do usuário Ctrl+7, a abertura de sac.json e o
+  botão Atualizar cabeçalhos nos modos nome, texto e ambos.
+- Confirmar que as preferências antigas aparecem corretamente após a migração.
