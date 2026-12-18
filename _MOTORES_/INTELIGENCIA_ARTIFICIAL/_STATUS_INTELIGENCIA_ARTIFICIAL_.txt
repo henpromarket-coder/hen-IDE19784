@@ -1,0 +1,89 @@
+_MOTORES_/INTELIGENCIA_ARTIFICIAL — STATUS
+Última atualização: 2026-12-17
+
+SITUAÇÃO GERAL
+
+- Motor opcional registrado no MotorLoader. Entrada: Ias.painel_ia.PainelIA.
+- HenTree é carregado separadamente pelo núcleo e apresenta arquivos da pasta
+  .hen do projeto.
+- Chat, provedores, perguntas, papéis, ferramentas HEN, workers e estruturas de
+  memória/grafo estão implementados no código.
+- As configurações gerais da IA são globais (AppData/QSettings); histórico,
+  memória e índices são associados ao projeto em .hen.
+- Configurações da IA podem ser hospedadas numa aba reutilizável do painel
+  inferior, sem abrir o diálogo de configuração como janela modal.
+- A organização técnica dos provedores foi registrada em
+  _INFRA_CONHECIMENTO_/ia_provedores.md:
+  Ollama local e OpenRouter são a base inicial; OpenAI direto pode seguir o
+  mesmo formato; Anthropic e Gemini direto ainda exigem adaptadores nativos,
+  podendo ser usados inicialmente via OpenRouter.
+
+ÁREAS IMPLEMENTADAS
+
+- Chat com streaming, histórico visual, anexos, perguntas rápidas e suporte a
+  saída formatada/código.
+- Provedores externos compatíveis com OpenAI e integração com Ollama.
+- Papéis configuráveis para principal, hen, planejador, crítico, núcleo,
+  documentador e exportar.
+- Workers auxiliares de planejamento e crítica e handlers para protocolos
+  textuais de ferramentas.
+- Chamadas estruturadas de ferramentas em provedores compatíveis, convertidas
+  em tarefas locais; HEN-* permanece como fallback textual.
+- Diagnósticos atuais do editor são fornecidos no contexto da IA sem anexar
+  automaticamente o conteúdo do arquivo; comandos diretos que executariam um
+  arquivo Python são bloqueados quando há erro de sintaxe.
+- Continuação do agente baseada nos resultados reais: leitura não é tratada
+  como conclusão de pedidos que também exigem edição ou execução.
+- Leitura de projeto e contexto AST; scanner Python e análise heurística JS/TS.
+- Ferramentas de leitura/criação/edição/remoção/listagem/busca e execução HEN.
+- HEN-BUSCAR localiza texto literal no projeto e retorna caminho, linha e trecho.
+- Memória por projeto, armazenamento SQLite opcional, fluxo LangGraph e busca
+  vetorial FAISS opcional.
+- Painel HenTree para navegar nos dados .hen.
+- Entrada de voz/transcrição opcional conforme dependências disponíveis.
+- Chat (PainelChat em Ias/ias.py) e cabeçalho (PainelIA em Ias/painel_ia.py)
+  usam a paleta da Árvore de Arquivos (painel_arquivos.*) como base, com
+  fallback para painel_ia: fundo em gradiente, barra de topo de 28px em
+  editor.fundo_calha, bordas em painel_arquivos.item_selecionado, hover em
+  painel_arquivos.item_hover, scrollbar de 6px e botões-ícone sem borda.
+- Respostas e blocos colapsáveis do chat perderam a linha de acento
+  (border-left); a abertura/fechamento usa a seta desenhada da FileTree
+  (SetaArvore, de COMPARTILHADO_/UTILITARIOS/arvore_visual.py).
+- 2026-12-15: mudança só de visual (ias.py); py_compile passou. A interface
+  não foi executada nesta sessão (PySide6 ausente no ambiente).
+
+PONTOS DE ATENÇÃO OBSERVADOS NA LEITURA ESTÁTICA
+
+1. Duplicação: existem pacotes hen_interrogacao e hein_interrogacao com
+   responsabilidades paralelas; o import principal observado usa
+   hen_interrogacao. ias_hen.py e ias_hein.py também se sobrepõem.
+2. Fluxo de grafo: a decisão condicional pode retornar hen_no, enquanto o
+   mapeamento observado encaminhava hen_no para END. Corrigido: resposta direta
+   e crítica agora alcançam hen_no, que encerra o grafo.
+3. Consolidação: tokens_estimados continua estimado no fluxo do orquestrador;
+   usar apenas a contagem aproximada não substitui tiktoken no provedor.
+4. Índice vetorial: corrigido; indexação incremental e reconstrução agora
+   cobrem formatos de código, configuração e documentação além de Python.
+5. Sandbox: HEN-EXEC aplica validações de AST/interceptação, não isolamento
+   completo em nível de sistema operacional.
+6. Segredos: as chaves de provedor são guardadas na configuração local; não foi
+   localizada cifragem neste motor.
+7. Documentação: regras.md descreve SqliteSaver.from_conn_string(), mas o
+   checkpointer lido usa sqlite3 diretamente. Confirmar e atualizar quando
+   houver mudança de implementação.
+8. Testes: há testes focados de conversão, proteção de caminhos e operações
+   locais com arquivos temporários; ainda falta teste integrado com provedor.
+
+VALIDAÇÃO
+
+- Foram examinados 50 arquivos .py e 6 arquivos .md do motor.
+- __pycache__ e .pyc foram excluídos da leitura por serem caches compilados.
+- Não foi executada a interface, integração com provedores, Ollama, LangGraph,
+  FAISS, áudio ou transcrição.
+- 2026-12-16: oito testes focados de ferramentas passaram e os módulos
+  alterados compilaram. O ambiente desta sessão não tem PySide6 nem SDK OpenAI,
+  então a conversa real com provedor e a interface não foram executadas.
+- 2026-12-17: doze testes focados cobriram contexto de diagnósticos e bloqueio
+  de execução com erro de sintaxe; os módulos alterados compilaram. A interface
+  e a integração real com provedores ainda não foram executadas nesta sessão.
+

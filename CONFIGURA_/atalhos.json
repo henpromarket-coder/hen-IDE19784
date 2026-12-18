@@ -1,0 +1,162 @@
+// ══════════════════════════════════════════════════════════════════════
+//  atalhos.json — Atalhos de teclado da hen IDE
+//  Edite e salve — os atalhos são aplicados em tempo real (sem reiniciar).
+//  Use // em qualquer linha para comentar.
+//
+//  Formato: "tecla": "modulo::Acao"
+// ══════════════════════════════════════════════════════════════════════
+
+[
+  {
+    // ── Buscas ────────────────────────────────────────────────────────
+    "contexto": "Buscas",
+    "descricao": "Atalhos da barra de busca e do editor",
+    "atalhos": {
+      "ctrl-f":       "busca::BuscarNoArquivo",
+      "ctrl-h":       "busca::AbrirSubstituicao",
+      "ctrl-g":       "busca::IrParaLinha",
+      "ctrl-l":       "busca::BuscarMarcacao",
+      "ctrl-j":       "busca::BuscarNoProjeto",
+      "ctrl-p":       "busca::AbrirArquivoPorNome",
+      "ctrl-k":       "busca::AbrirCommandPalette"
+    }
+  },
+
+  {
+    // ── Global ────────────────────────────────────────────────────────
+    // Atalhos de arquivos, projetos e comandos gerais.
+    "contexto": "Global",
+    "descricao": "Atalhos de arquivos, projetos e comandos gerais",
+    "atalhos": {
+      "f11":          "ide::TelaCheia",
+      "ctrl-n": "editor::NovoArquivo",
+      "ctrl-o": "editor::AbrirArquivo",
+      "ctrl-alt-n": "filetree::NovoArquivo",
+      "ctrl-alt-a": "ide::AbrirProjeto",
+      // Painel de Erros: ainda iremos criar — atalho desativado por enquanto.
+      // "alt-6": "ide::AbrirPainelErros",
+      "ctrl-alt-=": "editor::AumentarFonte",
+      "ctrl-0": "editor::ResetarFonte",
+
+      // ── IA ──────────────────────────────────────────────────────────
+      "ctrl-alt-i": "ia::FocarInput",
+      "ctrl-alt-m": "ia::GravarVoz"
+    }
+  },
+
+  {
+    // ── Editor ────────────────────────────────────────────────────────
+    "contexto": "Editor",
+    "descricao": "Atalhos do editor registrados pela IDE",
+    "atalhos": {
+      "f1": "editor::ExecutarCodigo",
+      "ctrl-y": "editor::Refazer",
+      "ctrl-a": "editor::SelecionarTudo",
+      "ctrl-d": "editor::DuplicarLinha",
+      "ctrl-q": "editor::FecharAba",
+      "ctrl-space": "editor::CentralizarLinha",
+      "ctrl-shift-up": "editor::MoverLinhaParaCima",
+      "ctrl-shift-down": "editor::MoverLinhaParaBaixo",
+
+      // ESPECIAIS  ****
+      "ctrl-alt-l": "editor::SelecionarTodasOcorrencias",
+      "ctrl-alt-p": "editor::SelecionarProximaOcorrencia",
+
+      // Anexa o arquivo (ou trecho selecionado) aberto no editor ao chat da IA.
+      "ctrl-alt-c": "ia::AnexarArquivoAtual"
+    }
+  },
+
+  {
+    // ── Workspace ─────────────────────────────────────────────────────
+    "contexto": "Workspace",
+    "descricao": "Arquivos de configuração e operações especiais",
+    "atalhos": {
+      "ctrl-alt-f": "ide::FormatarCodigo",
+      "ctrl-alt-v": "tarefa::CriarVenv",
+      "ctrl-alt-z": "tarefa::AtivarVenvAtualizarPip"
+    }
+  },
+
+  {
+    // ── Terminal ──────────────────────────────────────────────────────
+    "contexto": "Terminal",
+    "descricao": "Atalhos ativos com o terminal em foco",
+    "atalhos": {
+      "ctrl-t":       "terminal::NovoTerminal",
+      "ctrl-w":       "terminal::FecharTerminalAtivo",
+      "ctrl-shift-l": "terminal::LimparTerminal",
+      // Envia a seleção (ou o final da saída) do terminal para o chat da IA.
+      "ctrl-alt-e":   "terminal::EnviarParaIA"
+    }
+  },
+
+  {
+    // ── Explorador de arquivos ────────────────────────────────────────
+    "contexto": "FileTree",
+    "descricao": "Atalhos ativos com o explorador de arquivos em foco",
+    "atalhos": {
+      "shift-f2": "filetree::NovaPasta",
+      "ctrl-r":   "filetree::Renomear",
+      "ctrl-c":   "filetree::Copiar",
+      "ctrl-x":   "filetree::Recortar",
+      "ctrl-v":   "filetree::Colar",
+      "del":      "filetree::Apagar",
+      "ctrl-z":   "filetree::Desfazer",
+      "enter":    "filetree::Abrir",
+      "space":    "filetree::AbrirPrevia"
+    }
+  }
+]
+
+//  --------------------------ATALHOS NATIVOS IDE ---------------------------
+// não editáveis
+
+
+// ══════════════════════════════════════════════════════════════════════
+//  ATALHOS PAINÉIS
+// ══════════════════════════════════════════════════════════════════════
+// "ctrl-shift-J": ide::JanelaInicial
+// "ctrl-shift-f": ide::AlternarPainelArquivos
+// "ctrl-shift-i": ide::AlternarPainelIA
+// "ctrl-shift-g": ide::AlternarPainelGit
+// "ctrl-shift-t": terminal::AlternarVisibilidade
+// "ctrl-shift-e": ide::AlternarEditor
+// "ctrl-shift-o": outline::AlternarFoco
+// "ctrl-shift-n": navegador::AbrirNavegador
+// "ctrl-shift-b": busca::AbrirBarra
+
+// ══════════════════════════════════════════════════════════════════════
+//  ATALHOS EDITOR
+// ══════════════════════════════════════════════════════════════════════
+// "ctrl-s":       editor::SalvarArquivo
+// "ctrl-z":       editor::Desfazer
+// "ctrl-home":    editor::IrParaInicio
+// "ctrl-end":     editor::IrParaFim
+// "ctrl-+/-":     editor::Aumentar / DiminuirFonte
+// "ctrl + roda":  editor::Zoom pelo mouse
+// "ctrl-/":       editor::ComentarLinha
+// "f12":          editor::IrParaDefinicao
+// "alt-left":     editor::VoltarDefinicao
+// "alt-up":       editor::MoverLinhaParaCima
+// "alt-down":     editor::MoverLinhaParaBaixo
+// "ctrl-alt-up":      editor::AdicionarCursorAcima
+// "ctrl-alt-down":    editor::AdicionarCursorAbaixo
+// "ctrl--":           editor::RecolherBloco
+// "ctrl-+":           editor::ExpandirBloco
+// "ctrl-alt--":       editor::RecolherTudo
+// "ctrl-alt-+":       editor::ExpandirTudo
+//
+// ══════════════════════════════════════════════════════════════════════
+//  ATALHOS CONFIGURAÇÃO
+// ══════════════════════════════════════════════════════════════════════
+// "ctrl-1": ide::AbrirTarefasDoProjeto
+// "ctrl-2": ide::AbrirTarefasGlobais
+// "ctrl-3": ide::AbrirArquivoConfiguracoes
+// "ctrl-4": ide::AbrirArquivoAtalhos
+// "ctrl-5": ide::AbrirEditorConfig
+// "ctrl-6": ide::AbrirAutoComplete
+// "ctrl-7": ide::AbrirConfiguracoesSAC
+// "ctrl-8": ide::AbrirExecutores
+// "ctrl-9": ide::AbrirArquivoExecutavel
+//

@@ -1,0 +1,89 @@
+# 📁 _MOTORES_/TERMINAIS/Tarefas/_STATUS_TAREFAS_.txt
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+hen IDE — Sub-módulo _MOTORES_.TERMINAIS/Tarefas/
+Última atualização: 2026-12-15
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+
+IMPLEMENTADO  ✅
+─────────────────
+
+  TarefasExplorer(QWidget) — tarefas_explorer.py
+    ✅ Painel com árvores expansíveis _CardTarefa, uma por tecla F2-F10
+    ✅ Abertura igual à FileTree (COMPARTILHADO_/UTILITARIOS/arvore_visual.py):
+         setas desenhadas "V"/">", linhas de guia com recuo de 16px por
+         nível e animação de 140 ms ao abrir/fechar cada galho
+    ✅ Raiz, seção "O que essa tecla vai fazer?", tipos de ação, Diretório,
+         Descrição e Opções abrem/fecham ao clicar na seta ou no título
+    ✅ Botões-ícone "expandir tudo" e "colapsar tudo" na barra de ações
+    ✅ 4 tipos de ação: comando livre / Python / PowerShell / abrir pasta
+    ✅ Campo de diretório de trabalho com variáveis ($PROJETO etc.)
+    ✅ Botão "$" com menu de inserção de variáveis nos campos
+    ✅ Checkboxes "Mostrar terminal" e "Pausar ao terminar"
+    ✅ Botão ▶ executa a tarefa do card imediatamente
+    ✅ Botão ✕ remove o card
+    ✅ + Adicionar Tarefa (limite de 9 = F2-F10)
+    ✅ Salvar grava tarefas.json e notifica gerenciador_tarefas (hot-reload)
+    ✅ Migração de JSON antigo sem campo "atalho" (atribuição sequencial)
+    ✅ Reutilização de aba por caminho — sem duplicata
+    ✅ Suporta modo "projeto" e modo "global" no mesmo componente
+    ✅ Visual padronizado com a Árvore de Arquivos:
+         barra de topo 28px em editor.fundo_calha, título em destaque
+         (painel_arquivos.cabecalho_texto), barra de ações só com
+         botões-ícone (ajuda, pasta, +, salvar), fundo em gradiente
+         (painel_arquivos.*), scrollbar de 6px e cores dos cards via tema
+         (removido o verde grafo.no_* e os hex fixos)
+
+
+PENDENTE / PRÓXIMA ORDEM  🔲
+──────────────────────────────
+
+  1. [INFORMAÇÃO NÃO CONFIRMADA] _STATUS_MOTORES_/terminal.txt (linhas 124-129)
+     ainda lista "TarefasExplorer — terminal compartilhado para tarefas
+     do projeto e da IDE" como pendente/"em desenvolvimento", mas o
+     componente já existe e já suporta os dois modos. Status desatualizado
+     — precisa de confirmação para corrigir.
+
+
+PROBLEMAS CONHECIDOS  ⚠️
+──────────────────────────
+
+  • Nenhum problema conhecido registrado até o momento.
+
+
+HISTÓRICO DE SESSÕES
+─────────────────────
+
+--- 2026-12-15 (2) ---
+✅ _CardTarefa refeito como árvore no estilo FileTree: NoArvore/GuiaRamo
+   (COMPARTILHADO_/UTILITARIOS/arvore_visual.py), _LinhaGalho com hover e
+   seleção iguais aos itens da Árvore de Arquivos, setas "V"/">" desenhadas,
+   guias em painel_arquivos.texto_fraco e abertura/fechamento animados.
+✅ Adicionados botões expandir tudo / colapsar tudo e métodos
+   _expandir_tudo/_colapsar_tudo em TarefasExplorer.
+✅ Dados, coletar(), salvar() e o formato do tarefas.json não mudaram.
+✅ py_compile passou; a interface não foi executada (PySide6 ausente no
+   ambiente da sessão).
+
+--- 2026-12-15 ---
+✅ Cabeçalho de 36px com texto "Variáveis" e botões textuais substituído
+   pelo padrão da FileTree: barra de topo de 28px + barra de ações com
+   botões-ícone.
+✅ TarefasExplorer ganhou paintEvent com gradiente (painel_arquivos) e
+   atualizar_tema().
+✅ _CardTarefa passou a ler a paleta painel_arquivos/interface; removidos
+   os fallbacks fixos (#666, #999, #5a8a6a, #6a7a6a, rgba).
+✅ Continua abrindo como aba do painel inferior de terminais.
+
+--- 2026-06-30 ---
+✅ tarefas_explorer.py movido de _MOTORES_.TERMINAIS/ para _MOTORES_.TERMINAIS/Tarefas/
+✅ __init__.py criado (exporta TarefasExplorer)
+✅ _DOC_TAREFAS_.txt e _STATUS_TAREFAS_.txt criados
+✅ Imports atualizados em _NUCLEO_.APP/main_window.py (4 ocorrências)
+   gerenciador_tarefas.py permanece em CONFIGURA_ (não movido —
+   escopo desta sessão foi apenas a UI)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+fim do documento · atualizar a cada sessão que toque o painel de tarefas
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

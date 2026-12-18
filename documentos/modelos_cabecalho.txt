@@ -1,0 +1,97 @@
+MODELOS DE CABEÇALHO — hen-IDE
+============================================================
+
+MODELO 1 — Padrão atual (só nome, sem borda)
+
+# main.py
+
+
+MODELO 2 — Traço simples (combina com o resto do projeto)
+
+# ─────────────────────────────────────────────────────
+# main.py
+# hen-IDE — https://github.com/hen-riqls/hen_IDE
+# ─────────────────────────────────────────────────────
+
+
+MODELO 3 — Igual (estilo relatório)
+
+# ═════════════════════════════════════════════════════
+# main.py
+# hen-IDE — https://github.com/hen-riqls/hen_IDE
+# ═════════════════════════════════════════════════════
+
+
+MODELO 4 — Título centralizado com traço
+
+#ao: ────────────────────── main.py ──────────────────────
+#:   hen-IDE — https://github.com/hen-riqls/hen_IDE
+#:   ─────────────────────────╲─╱─────────────────────────
+#fim:
+
+
+MODELO 5 — Título com dois tons (cor no título e no texto)
+
+#ao: ────────────────────── main.py ──────────────────────
+#fim:
+#ao; hen-IDE — https://github.com/hen-riqls/hen_IDE
+#: ─────────────────────────╲─╱─────────────────────────
+#fim:
+
+
+MODELO 6 — Título com losango ◆
+
+#ao: ──────────────────── ◆ main.py ◆ ────────────────────
+#:   hen-IDE — https://github.com/hen-riqls/hen_IDE
+#:   ─────────────────────────╲─╱─────────────────────────
+#fim:
+
+
+MODELO 7 — Caixa Unicode
+
+# ╔════════════════════════════════════════════════╗
+# ║ main.py                                        ║
+# ║ hen-IDE — https://github.com/hen-riqls/hen_IDE ║
+# ╚════════════════════════════════════════════════╝
+
+
+MODELO 8 — Caixa dupla com divisória
+
+# ╔════════════════════════════════════════════════╗
+# ║                    main.py                     ║
+# ╠════════════════════════════════════════════════╣
+# ║ hen-IDE — https://github.com/hen-riqls/hen_IDE ║
+# ╚════════════════════════════════════════════════╝
+
+
+MODELO 9 — Tracejado -=-=-=
+
+# -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+# main.py
+# hen-IDE — https://github.com/hen-riqls/hen_IDE
+# -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+
+MODELO 10 — Igual espaçado = = =
+
+# = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# main.py
+# hen-IDE — https://github.com/hen-riqls/hen_IDE
+# = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+
+MODELO 11 — Cerquilha ###
+
+# #####################################################
+# main.py
+# hen-IDE — https://github.com/hen-riqls/hen_IDE
+# #####################################################
+
+
+MODELO 12 — Asterisco ***
+
+# *****************************************************
+# main.py
+# hen-IDE — https://github.com/hen-riqls/hen_IDE
+# *****************************************************
+
