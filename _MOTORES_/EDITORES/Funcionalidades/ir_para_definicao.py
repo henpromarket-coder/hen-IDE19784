@@ -14,8 +14,12 @@ Palavras reservadas e built-ins do Python são ignorados.
 """
 import ast
 import builtins
+import glob
+import json
 import os
 import re
+import subprocess
+import sys
 from PySide6.QtCore    import Qt, QTimer, QObject, QEvent
 from PySide6.QtGui     import QTextCursor, QTextCharFormat, QColor
 from PySide6.QtWidgets import QTextEdit
@@ -36,6 +40,169 @@ def _norm(caminho: str) -> str:
     """Normaliza caminho para comparação segura no Windows (\\ vs /)."""
 
     return os.path.normcase(os.path.normpath(caminho)) if caminho else ""
+
+def _arquivo_fonte_valido(caminho: str) -> bool:
+    """Aceita somente arquivos-fonte reais que podem ser abertos pelo editor."""
+    if not caminho or not os.path.isfile(caminho):
+        return False
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", "")
+        if meipass:
+            try:
+                alvo = os.path.normcase(os.path.abspath(caminho))
+                temporario = os.path.normcase(os.path.abspath(meipass))
+                if os.path.commonpath([alvo, temporario]) == temporario:
+                    return False
+            except (OSError, ValueError):
+                return False
+    return True
+
+def _candidatos_modulo(projeto: str, arquivo_atual: str, modulo: str) -> list[str]:
+    """Converte um módulo pontuado em arquivos .py ou pacotes __init__.py."""
+    partes = modulo.replace(".", os.sep)
+    bases = []
+    if projeto:
+        bases.append(os.path.abspath(projeto))
+    if arquivo_atual:
+        bases.append(os.path.abspath(os.path.dirname(arquivo_atual)))
+
+    candidatos = []
+    for base in dict.fromkeys(bases):
+        candidatos.extend([
+            os.path.join(base, partes + ".py"),
+            os.path.join(base, partes, "__init__.py"),
+        ])
+    return candidatos
+
+
+def _site_packages_projeto(projeto: str) -> list[str]:
+    ambientes = (".venv", "venv")
+    pastas = []
+    for ambiente in ambientes:
+        raiz_venv = os.path.join(projeto, ambiente)
+        pastas.extend([
+            os.path.join(raiz_venv, "Lib", "site-packages"),
+            *sorted(glob.glob(
+                os.path.join(raiz_venv, "lib", "python*", "site-packages")
+            )),
+        ])
+    return list(dict.fromkeys(pasta for pasta in pastas if os.path.isdir(pasta)))
+
+
+def _resolver_fonte_site_packages(modulo: str, projeto: str) -> str | None:
+    """Procura fontes em caminhos padrão da virtualenv sem iniciar subprocesso."""
+    nome = str(modulo or "").strip()
+    if (
+        not nome
+        or not all(parte.isidentifier() for parte in nome.split("."))
+        or not projeto
+    ):
+        return None
+    partes = nome.split(".")
+    for pasta in _site_packages_projeto(projeto):
+        base = os.path.join(pasta, *partes)
+        for candidato in (base + ".py", base + ".pyi",
+                          os.path.join(base, "__init__.py"),
+                          os.path.join(base, "__init__.pyi")):
+            if _arquivo_fonte_valido(candidato):
+                return candidato
+    return None
+
+
+def _resolver_fonte_instalado(modulo: str, projeto: str) -> str | None:
+    """Localiza código-fonte pela virtualenv do projeto, sem importar o pacote."""
+    nome = str(modulo or "").strip()
+    if (
+        not nome
+        or not all(parte.isidentifier() for parte in nome.split("."))
+        or not projeto
+    ):
+        return None
+
+    try:
+        from COMPARTILHADO_.processos.processo_sem_console import (
+            opcoes_processo_sem_console,
+        )
+        from COMPARTILHADO_.processos.venv_projeto import python_venv_projeto
+
+        python = python_venv_projeto(projeto)
+    except (ImportError, OSError):
+        return None
+    if not python:
+        return None
+
+    script = (
+        "import importlib.machinery, json, sys\n"
+        "parts = sys.argv[1].split('.')\n"
+        "search = list(sys.path) + json.loads(sys.argv[2])\n"
+        "spec = None\n"
+        "name = ''\n"
+        "for index, part in enumerate(parts):\n"
+        "    name = part if not name else name + '.' + part\n"
+        "    spec = importlib.machinery.PathFinder.find_spec(name, search)\n"
+        "    if spec is None:\n"
+        "        break\n"
+        "    locations = spec.submodule_search_locations\n"
+        "    if index < len(parts) - 1:\n"
+        "        if not locations:\n"
+        "            spec = None\n"
+        "            break\n"
+        "        search = list(locations)\n"
+        "if spec is not None:\n"
+        "    print(json.dumps({"
+        "'origin': spec.origin or '', "
+        "'locations': list(spec.submodule_search_locations or [])"
+        "}))\n"
+    )
+    try:
+        resultado = subprocess.run(
+            [
+                python,
+                "-S",
+                "-c",
+                script,
+                nome,
+                json.dumps(_site_packages_projeto(projeto)),
+            ],
+            cwd=projeto,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+            **opcoes_processo_sem_console(capturar_saida=True),
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        log.aviso(_ARQ, "_resolver_fonte_instalado", str(exc), nome)
+        return None
+    if resultado.returncode:
+        log.aviso(
+            _ARQ,
+            "_resolver_fonte_instalado",
+            (resultado.stderr or resultado.stdout or "Falha ao consultar a virtualenv").strip(),
+            nome,
+        )
+        return None
+
+    try:
+        spec = json.loads(resultado.stdout)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(spec, dict):
+        return None
+
+    origem = str(spec.get("origin") or "")
+    if origem.endswith((".py", ".pyi")) and _arquivo_fonte_valido(origem):
+        return origem
+    for pasta in spec.get("locations", []):
+        if not isinstance(pasta, str):
+            continue
+        for nome_arquivo in ("__init__.py", "__init__.pyi"):
+            candidato = os.path.join(pasta, nome_arquivo)
+            if _arquivo_fonte_valido(candidato):
+                return candidato
+    return None
+
 
 class IrParaDefinicao(QObject):
     """
@@ -167,6 +334,18 @@ class IrParaDefinicao(QObject):
                 self._status(f"Módulo: {modulo_import} → {self._nome_curto(arq_imp)}")
 
                 return
+            self._status(
+                f"Não há arquivo-fonte disponível para o módulo '{modulo_import}'. "
+                "Módulos nativos ou empacotados podem não ter código-fonte navegável.",
+                erro=True,
+            )
+            log.info(
+                _ARQ,
+                "_navegar",
+                f"fonte indisponível para o módulo importado '{modulo_import}'",
+            )
+
+            return
 
         # 1. Banco SQLite (símbolos do projeto inteiro)
         resultado = self._buscar_no_banco(palavra)
@@ -238,7 +417,13 @@ class IrParaDefinicao(QObject):
     # ══════════════════════════════════════════════════════════════════════════
 
     # ⚠️  função grande (84 linhas)
-    def _resolver_importado_de(self, palavra: str, arquivo_atual: str) -> tuple[str, int] | None:
+    def _resolver_importado_de(
+        self,
+        palavra: str,
+        arquivo_atual: str,
+        *,
+        consultar_venv: bool = True,
+    ) -> tuple[str, int] | None:
         """
         Verifica se `palavra` vem de um 'from X import palavra' no arquivo atual.
         Se sim, resolve X para arquivo .py e encontra 'def palavra' nele.
@@ -278,15 +463,11 @@ class IrParaDefinicao(QObject):
 
             return None
 
-        # Tenta <modulo>.py e sub/modulo.py
-        partes = modulo_origem.replace(".", os.sep)
-        candidatos = [
-            os.path.join(projeto, partes + ".py"),
-            os.path.join(os.path.dirname(arquivo_atual), partes + ".py"),
-        ]
+        # Tenta módulo.py e pacote/__init__.py no projeto ou ao lado do arquivo.
+        candidatos = _candidatos_modulo(projeto, arquivo_atual, modulo_origem)
         arq_origem = None
         for c in candidatos:
-            if os.path.isfile(c):
+            if _arquivo_fonte_valido(c):
                 arq_origem = c
                 break
 
@@ -300,14 +481,9 @@ class IrParaDefinicao(QObject):
                     break
 
         if not arq_origem:
-            # Fallback: stdlib ou pacote instalado
-            import importlib.util
-            try:
-                _spec = importlib.util.find_spec(modulo_origem)
-                if _spec and _spec.origin and _spec.origin.endswith(".py"):
-                    arq_origem = _spec.origin
-            except (ModuleNotFoundError, ValueError, AttributeError):
-                pass
+            arq_origem = _resolver_fonte_site_packages(modulo_origem, projeto)
+            if not arq_origem and consultar_venv:
+                arq_origem = _resolver_fonte_instalado(modulo_origem, projeto)
 
         if not arq_origem:
             log.aviso(_ARQ, "_resolver_importado_de",
@@ -415,7 +591,7 @@ class IrParaDefinicao(QObject):
 
             return True
 
-        if self._resolver_stdlib(palavra):
+        if self._resolver_stdlib(palavra, consultar_venv=False):
 
             return True
 
@@ -431,7 +607,11 @@ class IrParaDefinicao(QObject):
 
         # Verifica import-following
         arquivo_atual = getattr(self._editor, "file_path", None) or ""
-        if self._resolver_importado_de(palavra, arquivo_atual):
+        if self._resolver_importado_de(
+            palavra,
+            arquivo_atual,
+            consultar_venv=False,
+        ):
 
             return True
 
@@ -468,6 +648,10 @@ class IrParaDefinicao(QObject):
                 if arq == f"{nome}.py":
 
                     return os.path.join(raiz, arq)
+            if "__init__.py" in arquivos and os.path.basename(raiz) == nome:
+                pacote = os.path.join(raiz, "__init__.py")
+                if _arquivo_fonte_valido(pacote):
+                    return pacote
 
         return None
 
@@ -475,18 +659,66 @@ class IrParaDefinicao(QObject):
     # Fallback: defs LOCAIS REAIS (ignora import lines)
     # ══════════════════════════════════════════════════════════════════════════
 
-    @staticmethod
-    # ⚠️  except genérico vazio
-    def _resolver_stdlib(nome: str) -> str | None:
-        """Localiza o .py de um módulo da stdlib ou pacote instalado."""
-        if not nome or not nome.replace('.', '').isidentifier():
+    def _resolver_stdlib(
+        self,
+        nome: str,
+        *,
+        consultar_venv: bool = True,
+    ) -> str | None:
+        """Localiza a fonte pela venv do projeto ou pela stdlib do processo."""
+        if not nome or not all(parte.isidentifier() for parte in nome.split(".")):
 
+            return None
+
+        projeto = (
+            self._editor_host.project_path
+            if self._editor_host is not None else None
+        )
+        if projeto:
+            modulos_stdlib = getattr(sys, "stdlib_module_names", set())
+            modulo_stdlib = nome.split(".", 1)[0] in modulos_stdlib
+            fonte_projeto = _resolver_fonte_site_packages(nome, projeto)
+            if fonte_projeto:
+                return fonte_projeto
+            if consultar_venv:
+                fonte_projeto = _resolver_fonte_instalado(nome, projeto)
+                if not fonte_projeto and "." in nome:
+                    fonte_projeto = _resolver_fonte_instalado(
+                        nome.split(".", 1)[0],
+                        projeto,
+                    )
+                if fonte_projeto:
+                    return fonte_projeto
+
+            # Não abrir uma cópia da dependência instalada na IDE quando o
+            # projeto tem uma venv própria, mas não contém esse módulo.
+            if not modulo_stdlib:
+                try:
+                    from COMPARTILHADO_.processos.venv_projeto import python_venv_projeto
+
+                    if python_venv_projeto(projeto):
+                        return None
+                except (ImportError, OSError):
+                    pass
+
+        # Em um executável congelado, find_spec pode apontar para arquivos
+        # extraídos em _MEIPASS, que não são fontes do projeto do usuário.
+        if getattr(sys, "frozen", False):
+            return None
+
+        stdlib = getattr(sys, "stdlib_module_names", set())
+        if nome.split(".", 1)[0] not in stdlib:
             return None
 
         import importlib.util
         try:
             spec = importlib.util.find_spec(nome)
-            if spec and spec.origin and spec.origin.endswith(".py"):
+            if (
+                spec
+                and spec.origin
+                and spec.origin.endswith(".py")
+                and _arquivo_fonte_valido(spec.origin)
+            ):
 
                 return spec.origin
 
@@ -583,6 +815,15 @@ class IrParaDefinicao(QObject):
 
     def _abrir_em_outro_arquivo(self, arquivo: str, linha: int | None, pos: int | None = None):
         if self._editor_host is None:
+            return
+        if not _arquivo_fonte_valido(arquivo):
+            self._status("Arquivo-fonte não está disponível no projeto.", erro=True)
+            log.aviso(
+                _ARQ,
+                "_abrir_em_outro_arquivo",
+                "arquivo inexistente ou pertencente ao bundle temporário",
+                arquivo,
+            )
             return
 
         log.info(_ARQ, "_abrir_em_outro_arquivo",

@@ -6,6 +6,19 @@
   Gerado em: 2026-06-16 · Última atualização: 2026-12-18 (realce reutilizado, usages em worker, quick-fix)
 ════════════════════════════════════════════════════════════════════════════════
 
+   [Navegação de imports em build congelado — 2026-12-18]
+   ✅ IrParaDefinicao procura módulos Python na `.venv` do projeto, incluindo
+      `site-packages` padrão, e consulta o Python do projeto para outros caminhos
+      de import sem importar/instanciar a dependência.
+   ✅ Fontes internas do projeto, módulos `.py` da biblioteca padrão e
+      dependências com fonte podem abrir em aba; a extração temporária `_MEIPASS`
+      não é usada como origem editável.
+   ✅ Módulos nativos/frozen sem `.py`/`.pyi` mostram indisponibilidade de fonte.
+      A checagem de hover não inicia subprocessos.
+   ✅ Seis testes focados e compileall passaram.
+   ⚠️ PySide6 e Windows não estão disponíveis neste ambiente; a navegação visual
+      e o `.exe` real ainda precisam de validação no desktop Windows.
+
    [Auditoria noconsole e encerramento do indexador — 2026-11-30]
    ✅ Processos auxiliares de Git e autocomplete declaram stdin/stdout/stderr;
       subprocessos com saída capturada preservam PIPEs e ocultam console no Windows.

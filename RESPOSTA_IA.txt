@@ -1,32 +1,35 @@
-Registro da tarefa - SAC
+Registro da tarefa - navegação de imports em executável
 
 O que foi feito:
-- Renomeada a configuração de fábrica nucleo.json para sac.json; Ctrl+7 e o
-  menu Configurações agora abrem as preferências globais do SAC.
-- As preferências existentes do SAC e as configurações legadas são mescladas
-  sem sobrescrever o arquivo legado. A migração evita copiar defaults por cima
-  de uma instalação antiga e também lê o backup legado.
-- O botão Atualizar cabeçalhos agora segue as opções do SAC: nome/caminho,
-  texto personalizado ou ambos, com opção de linha em branco.
-- O texto personalizado usa o prefixo "# SAC:" para permitir atualizações
-  futuras sem remover comentários que não pertencem ao SAC.
-- Documentação e atalhos foram atualizados; foi adicionado teste para migração
-  e comportamento/idempotência dos cabeçalhos.
+- Corrigida a navegação de imports em _MOTORES_/EDITORES/Funcionalidades/ir_para_definicao.py.
+- A navegação procura fontes do projeto e de site-packages na .venv do projeto;
+  para caminhos de import não encontrados pela busca direta, consulta o
+  interpretador daquela .venv usando PathFinder sem importar o pacote.
+- Fontes Python da biblioteca padrão disponíveis na instalação do projeto
+  podem ser abertas. Módulos nativos/frozen sem .py/.pyi agora informam que não
+  existe fonte navegável, em vez de tentar abrir um caminho inexistente.
+- Arquivos extraídos em _MEIPASS são rejeitados como origem de código do usuário.
+- A verificação de hover usa busca direta em site-packages e não inicia
+  subprocessos.
+- Atualizados _MOTORES_/EDITORES/_DOC_EDITOR.txt e
+  _MOTORES_/EDITORES/_STATUS_EDITOR_.txt; adicionados testes focados em
+  tests/test_ir_para_definicao_frozen.py.
 
 Testes/resultados reais:
-- python -m unittest discover -s tests -v: 41 testes passaram.
-- python -m py_compile nos módulos alterados: passou. Emitiu apenas um
-  SyntaxWarning preexistente em Main_window/base.py:2226 sobre return em finally.
-- CONFIGURA_/sac.json foi lido com o parser da IDE e os defaults de cabeçalho
-  foram confirmados.
+- python -m unittest tests.test_ir_para_definicao_frozen -v: 6 testes passaram.
+- python -m compileall -q nos arquivos Python alterados: passou.
 - git diff --check: passou sem erros.
+- Os testes cobrem a rejeição de caminhos _MEIPASS, caminhos de módulos e
+  pacotes do projeto, descoberta de site-packages, uso do Python da venv e
+  módulos sem arquivo-fonte.
 
 Não foi possível verificar:
-- A execução visual do SAC e o atalho Ctrl+7; PySide6 não está instalado
-  neste ambiente.
-- A migração na instalação/AppData real do usuário.
+- A navegação visual na IDE e em um .exe real no Windows; este ambiente Linux
+  não tem PySide6 e não contém uma venv de projeto.
+- O teste de resolução com interpretador usa o Python disponível no ambiente
+  sob mock da localização da venv; não substitui validação em uma venv Windows.
 
 Pendências:
-- Validar na instalação Windows do usuário Ctrl+7, a abertura de sac.json e o
-  botão Atualizar cabeçalhos nos modos nome, texto e ambos.
-- Confirmar que as preferências antigas aparecem corretamente após a migração.
+- Validar no Windows, no executável recém-gerado, Ctrl+Click/F12 em imports
+  locais, os, sys e dependências instaladas na .venv do projeto.
+- Confirmar o aviso esperado para módulos compilados/nativos sem arquivo-fonte.

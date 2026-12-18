@@ -174,6 +174,11 @@ integra diretamente com CONFIGURA_, LOG_, _NUCLEO_ e _MOTORES_.
     (from X import nome), 4) def/class local (AST), 5) fallback regex.
     Ctrl+Click com destaque hover visual (sublinhado azul). Histórico de
     navegação com Alt+←.
+    Imports de biblioteca padrão e dependências consultam primeiro fontes
+    instaladas na virtualenv `.venv` do projeto. A resolução usa o interpretador
+    do projeto sem importar o pacote; caminhos temporários `_MEIPASS` nunca são
+    abertos. Módulos nativos/frozen sem arquivo `.py` ou `.pyi` exibem aviso
+    explícito, pois não há fonte navegável.
     BUG-01: _limpar_destaque_hover usa markContentsDirty (não setForeground).
     BUG-02: cache_navegavel dict + _invalidar_cache conectado a arquivo_salvo.
     BUG-05: cores de hover/destaque via tema_global().cor() — sem hardcode.
@@ -465,9 +470,13 @@ _MOTORES_.EDITORES/
     2. _resolver_modulo(palavra)              → <nome>.py no projeto
     3. _resolver_importado_de(palavra, arq)  → from X import → X.py
     4. _encontrar_def_local(palavra)          → AST/regex local
-    5. fallback: mensagem na status bar
+    5. imports externos                     → fonte na `.venv` do projeto
+    6. fallback: mensagem na status bar
   Resultado → _abrir_em_outro_arquivo() ou ir_para_linha()
               → _historico.append() para Alt+←
+  No executável, `_MEIPASS` não é tratado como pasta de fontes do usuário.
+  Módulos built-in/frozen sem fonte recebem aviso em vez de uma tentativa de
+  abrir um caminho inexistente.
   ──────────────────────────────────────────────────────────────────────────
 
 4.6 Indexação do projeto
