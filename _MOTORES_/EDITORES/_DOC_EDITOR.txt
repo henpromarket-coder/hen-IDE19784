@@ -685,3 +685,33 @@ _MOTORES_.EDITORES/
   - 2026-12-18: as setas ↑/↓ da BarraStatus navegam também pelo diff aberto
     (_VisualizadorDiffUnificado.ir_para_linha), centralizando a linha alterada
     no painel visível; _PainelCodigoDiff expõe ir_para_linha_atual().
+
+  - 2026-12-18: PopupQuickFix é o ÚNICO popup de import/instalação. O
+    QMenu "Instalar via pip" (validador.py eventFilter) foi desligado — não
+    instalar o eventFilter no viewport. Regra de decisão do quick-fix:
+      • import inválido e módulo existente (stdlib/.venv/projeto) → nenhum
+        popup (falso positivo); módulo ausente → botão Instalar;
+      • nome indefinido (pyflakes): stdlib/.venv → "import X"; símbolo
+        (função/classe/módulo) do projeto → "from modulo import X" via
+        resolver_import_do_projeto() (Indexador + varredura AST de reserva);
+        ausente em tudo → botão Instalar.
+    nome_valido() impede nomes com lixo colado (ex.: "os\nimport"). O
+    fallback regex do ValidadorImports também usa [A-Za-z_][\w.]*, então
+    "import os\nimport tkinter..." (linha com \n literal) reconhece "os".
+
+  - 2026-12-18: instalar pelo PopupQuickFix também registra o pacote em
+    .hen/pacots_instal.json (hen_pacotes_util.registrar, com versão lida do
+    "Successfully installed" no stdout+stderr do pip) e pede
+    refresh_package_manager() ao host. Mesmo cadastro feito pelo Gerenciador
+    de Pacotes e pelo terminal. Importar módulo no código NÃO grava no JSON —
+    só instalação.
+
+  - 2026-12-18 (quick-fix, itens 1-3):
+    • Editor/__init__.py: _avaliar_e_mostrar_quick_fix só marca pode_instalar
+      para nome indefinido se usado_como_modulo(texto_linha, nome) — uso com
+      ponto. Nome de função digitado errado não oferece instalar.
+    • Autocomplete/quick_fix.py: resolver_stmt_modulo_projeto() substitui o
+      "import nome" fixo; em subpasta gera "from pasta import utils".
+      _ao_instalar abre open_pip_log("pip: modulo"), lê stdout+stderr juntos
+      (MergedChannels) e manda para append_log(); ao terminar chama
+      ao_concluir(ok, saida) e registra o pacote em .hen/pacots_instal.json.

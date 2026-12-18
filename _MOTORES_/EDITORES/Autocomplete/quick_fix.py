@@ -4,8 +4,10 @@
 PopupQuickFix — popup interativo de correção rápida de imports.
 
 Aparece ao passar o mouse sobre uma linha com erro e oferece:
-  • "➕ import X"   — insere o import no topo do arquivo
-  • "📦 Instalar X" — instala o pacote via pip na .venv do projeto
+  • "import X"   — insere o import no topo do arquivo
+  • "Instalar X" — instala o pacote via pip na .venv do projeto
+
+Os botões usam ícones do tema via icone_tema() (sem emojis).
 
 Gatilho: _checar_tooltip_erro() no Editor.py, via mouseMoveEvent.
 
@@ -16,6 +18,7 @@ Casos tratados:
        → se estiver na stdlib / .venv → botão "Adicionar import"
        → se não estiver            → botão "Instalar"
 """
+import ast
 import functools
 import os
 import re
@@ -132,6 +135,192 @@ def modulo_em_venv(nome: str, project_path: str | None) -> bool:
     return False
 
 
+_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_IGNORAR_BUSCA = {
+    ".venv", "venv", "env", "__pycache__", ".git", ".hen",
+    "node_modules", ".mypy_cache", ".pytest_cache", "build", "dist",
+}
+
+
+def nome_valido(nome: str | None) -> bool:
+    """True se `nome` é um identificador Python simples (sem lixo colado)."""
+    return bool(nome) and bool(_IDENT_RE.match(nome))
+
+
+def modulo_em_projeto(nome: str, project_path: str | None) -> bool:
+    """True se existe <nome>.py ou pasta <nome>/ no projeto."""
+    if not project_path or not os.path.isdir(project_path) or not nome_valido(nome):
+        return False
+    for _raiz, pastas, arquivos in os.walk(project_path):
+        pastas[:] = [p for p in pastas if p not in _IGNORAR_BUSCA]
+        if f"{nome}.py" in arquivos or nome in pastas:
+            return True
+    return False
+
+
+def usado_como_modulo(texto_linha: str, nome: str) -> bool:
+    """True se a linha usa `nome` seguido de ponto (ex.: requests.get(), os.path).
+
+    Ajuda a separar "módulo que falta instalar" de erro de digitação numa
+    função (ex.: 'prin(' não vira oferta de instalar 'prin')."""
+    if not nome_valido(nome):
+        return False
+    return bool(re.search(rf"(?<![A-Za-z0-9_.]){re.escape(nome)}\s*\.", texto_linha or ""))
+
+
+def _stmt_do_modulo(modulo: str) -> str:
+    """'utils' → 'import utils'; 'pasta.utils' → 'from pasta import utils'."""
+    partes = modulo.split(".")
+    if len(partes) == 1:
+        return f"import {modulo}"
+    return f"from {'.'.join(partes[:-1])} import {partes[-1]}"
+
+
+def _pasta_eh_pacote(caminho: str) -> bool:
+    """True se a pasta tem __init__.py ou algum .py dentro (pacote/namespace)."""
+    if os.path.isfile(os.path.join(caminho, "__init__.py")):
+        return True
+    for raiz, pastas, arquivos in os.walk(caminho):
+        pastas[:] = [p for p in pastas if p not in _IGNORAR_BUSCA]
+        if any(a.endswith(".py") for a in arquivos):
+            return True
+    return False
+
+
+def resolver_stmt_modulo_projeto(
+    nome: str, project_path: str | None, arquivo_atual: str | None = None
+) -> str | None:
+    """Acha <nome>.py ou pasta <nome>/ no projeto e devolve o import certo.
+
+    Na raiz do projeto → 'import utils'. Em subpasta → 'from pasta import utils'
+    (e 'from a.b import utils' em pastas aninhadas). Prefere o módulo mais
+    perto do arquivo atual e depois o mais raso."""
+    if not nome_valido(nome) or not project_path or not os.path.isdir(project_path):
+        return None
+    alvo = os.path.normcase(os.path.abspath(arquivo_atual)) if arquivo_atual else ""
+    pasta_atual = (
+        os.path.normcase(os.path.dirname(os.path.abspath(arquivo_atual)))
+        if arquivo_atual else ""
+    )
+    candidatos: list[tuple[int, int, str]] = []
+    for raiz, pastas, arquivos in os.walk(project_path):
+        pastas[:] = [p for p in pastas if p not in _IGNORAR_BUSCA]
+        if f"{nome}.py" in arquivos:
+            caminho = os.path.join(raiz, f"{nome}.py")
+            if not (alvo and os.path.normcase(os.path.abspath(caminho)) == alvo):
+                modulo = _modulo_do_arquivo(caminho, project_path)
+                if modulo:
+                    perto = 0 if os.path.normcase(os.path.abspath(raiz)) == pasta_atual else 1
+                    candidatos.append((perto, modulo.count("."), _stmt_do_modulo(modulo)))
+        for p in pastas:
+            if p != nome:
+                continue
+            caminho = os.path.join(raiz, p)
+            if _pasta_eh_pacote(caminho):
+                modulo = _modulo_do_arquivo(
+                    os.path.join(caminho, "__init__.py"), project_path
+                ) or ".".join(
+                    x for x in os.path.relpath(caminho, project_path).replace("\\", "/").split("/")
+                    if x and x != "."
+                )
+                perto = 0 if os.path.normcase(os.path.abspath(raiz)) == pasta_atual else 1
+                candidatos.append((perto, modulo.count("."), _stmt_do_modulo(modulo)))
+    if not candidatos:
+        return None
+    candidatos.sort(key=lambda c: (c[0], c[1]))
+    return candidatos[0][2]
+
+
+def _modulo_do_arquivo(arquivo: str, project_path: str) -> str | None:
+    """Caminho do arquivo relativo ao projeto, no formato importável."""
+    try:
+        rel = os.path.relpath(
+            os.path.abspath(arquivo), os.path.abspath(project_path)
+        )
+    except ValueError:
+        return None
+    if rel.startswith(".."):
+        return None
+    pasta, base = os.path.split(rel)
+    if base == "__init__.py":
+        partes = [p for p in pasta.replace("\\", "/").split("/") if p and p != "."]
+    elif base.endswith(".py"):
+        partes = [
+            p for p in (pasta.replace("\\", "/").split("/") if pasta else [])
+            if p and p != "."
+        ]
+        partes.append(base[:-3])
+    else:
+        return None
+    return ".".join(partes) if partes else None
+
+
+def resolver_import_do_projeto(
+    nome: str,
+    project_path: str | None,
+    indexador=None,
+    arquivo_atual: str | None = None,
+) -> str | None:
+    """Procura `nome` no projeto e devolve o import pronto (ou None).
+
+    Ordem: banco do Indexador → varredura AST dos .py → módulo do projeto
+    com o nome do arquivo/pasta. Funções e classes de outros arquivos viram
+    `from modulo import Nome`; um arquivo/pacote com o mesmo nome vira
+    `import nome`. Definição no próprio arquivo atual não gera import.
+    """
+    if not nome_valido(nome) or not project_path:
+        return None
+    alvo = (
+        os.path.normcase(os.path.abspath(arquivo_atual)) if arquivo_atual else ""
+    )
+    pasta_atual = os.path.normcase(os.path.dirname(os.path.abspath(arquivo_atual))) if arquivo_atual else ""
+
+    if indexador is not None:
+        try:
+            definicoes = indexador.consultas.buscar_definicao(nome)
+        except Exception:
+            definicoes = []
+        candidatas = [
+            d for d in definicoes
+            if d.get("tipo") in ("function", "class")
+            and not d.get("escopo")
+            and (not alvo or os.path.normcase(os.path.abspath(d.get("arquivo") or "")) != alvo)
+        ]
+        if pasta_atual:
+            candidatas.sort(
+                key=lambda d: 0 if os.path.normcase(os.path.dirname(os.path.abspath(d.get("arquivo") or ""))) == pasta_atual else 1
+            )
+        for d in candidatas:
+            modulo = _modulo_do_arquivo(d.get("arquivo") or "", project_path)
+            if modulo:
+                return f"from {modulo} import {nome}"
+
+    # Fallback: o índice pode ainda não ter indexado o arquivo alterado.
+    for raiz, pastas, arquivos in os.walk(project_path):
+        pastas[:] = [p for p in pastas if p not in _IGNORAR_BUSCA]
+        for arq_nome in arquivos:
+            if not arq_nome.endswith(".py"):
+                continue
+            caminho = os.path.join(raiz, arq_nome)
+            if alvo and os.path.normcase(os.path.abspath(caminho)) == alvo:
+                continue
+            try:
+                with open(caminho, encoding="utf-8", errors="replace") as f:
+                    arvore = ast.parse(f.read())
+            except (OSError, SyntaxError, ValueError):
+                continue
+            for n in arvore.body:
+                if (
+                    isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                    and n.name == nome
+                ):
+                    modulo = _modulo_do_arquivo(caminho, project_path)
+                    if modulo:
+                        return f"from {modulo} import {nome}"
+
+    return resolver_stmt_modulo_projeto(nome, project_path, arquivo_atual)
+
+
 # ── Widget ────────────────────────────────────────────────────────────────────
 
 class _ToastInstalando(PopupBase):
@@ -161,7 +350,9 @@ class _ToastInstalando(PopupBase):
         self._lbl_texto = QLabel("")
         lay.addWidget(self._lbl_texto)
 
-        self._btn_cancelar = QPushButton("✕  Cancelar")
+        from COMPARTILHADO_.UTILITARIOS.icones import icone_tema
+        self._btn_cancelar = QPushButton("Cancelar")
+        self._btn_cancelar.setIcon(icone_tema("mdi.close"))
         self._btn_cancelar.setCursor(Qt.PointingHandCursor)
         self._btn_cancelar.clicked.connect(self.cancelado.emit)
         lay.addWidget(self._btn_cancelar)
@@ -233,11 +424,14 @@ class PopupQuickFix(PopupBase):
         super().__init__(editor.viewport(), fechar_ao_perder_foco=True)
         self._editor      = editor
         self._nome_modulo = ""
+        self._stmt_import = ""
         self._pip_path: str | None = None
         self._linha       = -1
         self._processo: QProcess | None = None
         self._pos_atual   = None
         self._cancelado   = False
+        self._pip_log     = None
+        self._saida_pip   = b""
 
         self._toast = _ToastInstalando(editor)
         self._toast.cancelado.connect(self._ao_cancelar_instalacao)
@@ -266,12 +460,16 @@ class PopupQuickFix(PopupBase):
         btn_lay.setSpacing(6)
         btn_lay.addStretch()
 
-        self._btn_importar = QPushButton("➕  import …")
+        from COMPARTILHADO_.UTILITARIOS.icones import icone_tema
+
+        self._btn_importar = QPushButton("import …")
+        self._btn_importar.setIcon(icone_tema("mdi.plus"))
         self._btn_importar.setCursor(Qt.PointingHandCursor)
         self._btn_importar.clicked.connect(self._ao_importar)
         btn_lay.addWidget(self._btn_importar)
 
-        self._btn_instalar = QPushButton("📦  Instalar …")
+        self._btn_instalar = QPushButton("Instalar …")
+        self._btn_instalar.setIcon(icone_tema("mdi.download"))
         self._btn_instalar.setCursor(Qt.PointingHandCursor)
         self._btn_instalar.clicked.connect(self._ao_instalar)
         btn_lay.addWidget(self._btn_instalar)
@@ -308,7 +506,7 @@ class PopupQuickFix(PopupBase):
 
     def mostrar(self, pos_global, msg_traduzida: str, nome_modulo: str,
                 pode_importar: bool, pode_instalar: bool,
-                pip_path: str | None, linha: int):
+                pip_path: str | None, linha: int, stmt_import: str = ""):
         """
         Exibe o popup.
 
@@ -321,13 +519,16 @@ class PopupQuickFix(PopupBase):
         linha         — número da linha (1-based) para evitar reposição desnecessária
         """
         self._nome_modulo = nome_modulo
+        self._stmt_import = stmt_import or ""
         self._pip_path    = pip_path
         self._linha       = linha
         self._aplicar_tema()
 
         self._lbl_msg.setText(msg_traduzida)
-        self._btn_importar.setText(f"➕  import {nome_modulo}")
-        self._btn_instalar.setText(f"📦  Instalar {nome_modulo}")
+        self._btn_importar.setText(
+            self._stmt_import or ('import ' + nome_modulo)
+        )
+        self._btn_instalar.setText(f"Instalar {nome_modulo}")
 
         _mostrar_importar = bool(pode_importar)
         _mostrar_instalar = bool(pode_instalar and pip_path)
@@ -355,8 +556,44 @@ class PopupQuickFix(PopupBase):
 
     # ── Ações ─────────────────────────────────────────────────────────
 
+    @staticmethod
+    def _import_ja_existe(linhas: list[str], stmt: str) -> bool:
+        stmt = stmt.strip()
+        partes = stmt.split()
+        if partes and partes[0] == "import" and len(partes) > 1:
+            mod = partes[1].split(".")[0]
+            for l in linhas:
+                s = l.strip()
+                if s == stmt or s.startswith(f"import {mod} as ") \
+                        or s.startswith(f"import {mod}."):
+                    return True
+            return False
+        m = re.match(r"^from\s+([\w.]+)\s+import\s+(.+)$", stmt)
+        if m:
+            mod = m.group(1)
+            nomes = [
+                n.strip().split(" as ")[0].strip()
+                for n in m.group(2).split(",")
+            ]
+            for l in linhas:
+                s = l.strip()
+                if s == stmt:
+                    return True
+                m2 = re.match(
+                    rf"^from\s+{re.escape(mod)}\s+import\s+(.+)$", s
+                )
+                if m2:
+                    existentes = [
+                        n.strip().split(" as ")[0].strip()
+                        for n in m2.group(1).split(",")
+                    ]
+                    if "*" in existentes or any(n in existentes for n in nomes):
+                        return True
+            return False
+        return False
+
     def _ao_importar(self):
-        """Insere 'import <modulo>' após o bloco de imports existentes."""
+        """Insere o import que falta após o bloco de imports existentes."""
         if not self._nome_modulo:
             return
         self.fechar()
@@ -364,15 +601,12 @@ class PopupQuickFix(PopupBase):
         editor  = self._editor
         codigo  = editor.toPlainText()
         linhas  = codigo.splitlines()
-        nova    = f"import {self._nome_modulo}"
+        nova    = self._stmt_import or f"import {self._nome_modulo}"
 
-        # Evita duplicata (import X ou from X import ...)
-        for l in linhas:
-            s = l.strip()
-            if s == nova or s.startswith(f"from {self._nome_modulo} import"):
-                log.info(_ARQ, "_ao_importar",
-                         f"import '{self._nome_modulo}' já existe — nada a fazer")
-                return
+        if self._import_ja_existe(linhas, nova):
+            log.info(_ARQ, "_ao_importar",
+                     f"import '{nova}' já existe — nada a fazer")
+            return
 
         # Posição: após o último "import / from" contíguo ao topo
         # (ignora linhas em branco e comentários no início)
@@ -412,14 +646,74 @@ class PopupQuickFix(PopupBase):
         self.fechar()
 
         self._cancelado = False
+        self._saida_pip = b""
+        self._pip_log = None
+        host = getattr(self._editor, "_editor_host", None)
+        abrir_log = getattr(host, "open_pip_log", None) if host else None
+        if callable(abrir_log):
+            try:
+                from _NUCLEO_.contratos import CapabilityUnavailable
+                resultado = abrir_log(f"pip: {self._nome_modulo}")
+                if not isinstance(resultado, CapabilityUnavailable):
+                    self._pip_log = resultado
+            except Exception as exc:
+                log.aviso(_ARQ, "_ao_instalar", f"log do pip indisponível: {exc}")
         self._processo = QProcess()
+        self._processo.setProcessChannelMode(
+            QProcess.ProcessChannelMode.MergedChannels
+        )
         self._processo.setProperty("_modulo", self._nome_modulo)
+        self._processo.readyRead.connect(self._ler_saida_pip)
         self._processo.finished.connect(self._ao_instalar_concluido)
         self._processo.start(self._pip_path, ["install", self._nome_modulo])
         log.info(_ARQ, "_ao_instalar", f"pip install {self._nome_modulo} ...")
 
         if pos_toast is not None:
             self._toast.mostrar(f"Instalando {self._nome_modulo} …", pos_toast)
+
+    def _pegar_projeto(self) -> str:
+        """Caminho do projeto ativo (atributo do editor ou do host)."""
+        projeto = getattr(self._editor, "_caminho_projeto", None)
+        if not projeto:
+            host = getattr(self._editor, "_editor_host", None)
+            projeto = getattr(host, "project_path", None) if host else None
+        return projeto or ""
+
+    def _registrar_pacote_instalado(self, modulo: str, saida: str) -> None:
+        """Grava o pacote instalado em .hen/pacots_instal.json (mesmo JSON do
+        Gerenciador de Pacotes e do terminal)."""
+        projeto = self._pegar_projeto()
+        if not projeto:
+            return
+        versao = ""
+        try:
+            m = re.search(
+                rf"Successfully installed\s+.*?\b"
+                rf"{re.escape(modulo)}-(\d[\w.]*)",
+                saida, re.IGNORECASE | re.DOTALL,
+            )
+            if m:
+                versao = m.group(1)
+        except Exception:
+            versao = ""
+        try:
+            from _MOTORES_.AMBIENTE_python.hen_pacotes_util import registrar as _pkg_registrar
+            _pkg_registrar(projeto, modulo, versao)
+        except Exception as exc:
+            log.aviso(_ARQ, "_registrar_pacote_instalado",
+                      f"pacote instalado, mas não registrado em .hen: {exc}")
+
+    def _avisar_aba_pacotes(self) -> None:
+        """Pede ao host a atualização da aba Pacotes, se disponível."""
+        host = getattr(self._editor, "_editor_host", None)
+        atualizar = getattr(host, "refresh_package_manager", None) if host else None
+        if not callable(atualizar):
+            return
+        try:
+            atualizar()
+        except Exception as exc:
+            log.aviso(_ARQ, "_avisar_aba_pacotes",
+                      f"não foi possível atualizar a aba Pacotes: {exc}")
 
     def _ao_cancelar_instalacao(self):
         """Mata o processo do pip em andamento quando o usuário clica em
@@ -433,19 +727,44 @@ class PopupQuickFix(PopupBase):
         self._processo.waitForFinished(1000)
         self._toast.fechar()
 
+    def _ler_saida_pip(self):
+        """Lê a saída do pip em tempo real e manda para a aba de log."""
+        proc = self._processo
+        if not proc:
+            return
+        for _ in range(1000):
+            try:
+                chunk = proc.readAll().data()
+            except RuntimeError:
+                return
+            if not chunk:
+                return
+            self._saida_pip += chunk
+            if self._pip_log is not None:
+                try:
+                    texto = chunk.decode("utf-8", errors="replace").rstrip()
+                    if texto:
+                        self._pip_log.append_log(texto)
+                except Exception:
+                    pass
+
     def _ao_instalar_concluido(self, code, _status):
         self._toast.fechar()
+        self._ler_saida_pip()
         proc      = self._processo
         modulo    = (proc.property("_modulo") if proc else None) or self._nome_modulo
         cancelado = self._cancelado
         self._cancelado = False
-        saida = ""
-        if proc:
-            try:
-                saida = proc.readAllStandardError().data().decode(errors="replace")
-            except RuntimeError:
-                pass
+        saida = self._saida_pip.decode("utf-8", errors="replace")
+        self._saida_pip = b""
         self._processo = None
+        pip_log = self._pip_log
+        self._pip_log = None
+        if pip_log is not None:
+            try:
+                pip_log.ao_concluir(code == 0 and not cancelado, saida)
+            except Exception:
+                pass
         if cancelado:
             log.info(_ARQ, "_ao_instalar_concluido",
                      f"Instalação de {modulo} cancelada pelo usuário")
@@ -462,6 +781,8 @@ class PopupQuickFix(PopupBase):
                 parent=self._editor,
             )
             log.ok(_ARQ, "_ao_instalar_concluido", f"{modulo} instalado")
+            self._registrar_pacote_instalado(modulo, saida)
+            self._avisar_aba_pacotes()
             # Força revalidação para o sublinhado sumir
             try:
                 self._editor._validador_imports.verificar_agora()

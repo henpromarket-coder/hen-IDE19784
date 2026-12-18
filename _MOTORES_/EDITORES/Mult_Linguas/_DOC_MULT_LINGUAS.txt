@@ -527,3 +527,10 @@ ATUALIZAÇÃO 2026-12-18 — Python/realce.py
 - Keywords e builtins agrupados em uma única regex cada.
 - _RE_ABERTURA_TRIPLICE no nível do módulo; fechamento localizado com str.find.
 - aplicar_tema(tema, rehighlight=True); construtor usa rehighlight=False.
+
+- 2026-12-18: ValidadorImports (Python/validador.py): o viewport não recebe
+  mais installEventFilter — o menu QMenu "Instalar via pip" no clique foi
+  desligado para deixar só o PopupQuickFix. O fallback regex passou a extrair
+  o módulo com padrão de identificador ([A-Za-z_][\w.]*) em _regex,
+  _localizar_modulo_na_linha e _verificar_por_regex, evitando nomes colados
+  quando a linha contém "\n" literal.

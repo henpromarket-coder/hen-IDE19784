@@ -986,6 +986,8 @@ class CodeEditor(_EditorAcoesMixin, _EditorDobramentoMixin, QPlainTextEdit):
         from ..Autocomplete.quick_fix import (
             extrair_nome_undefined, extrair_modulo_da_linha,
             achar_pip, modulo_em_stdlib, modulo_em_venv,
+            modulo_em_projeto, nome_valido, resolver_import_do_projeto,
+            usado_como_modulo,
         )
 
         popup = getattr(self, "_popup_quick_fix", None)
@@ -1022,6 +1024,7 @@ class CodeEditor(_EditorAcoesMixin, _EditorDobramentoMixin, QPlainTextEdit):
         pode_instalar = False
 
         eh_import_invalido = linha in self._erros_imports
+        stmt_import = ""
 
         if eh_import_invalido:
             # Linha É um import quebrado → extrai módulo diretamente do texto da linha
@@ -1029,22 +1032,53 @@ class CodeEditor(_EditorAcoesMixin, _EditorDobramentoMixin, QPlainTextEdit):
             bloco = self.document().findBlockByNumber(linha - 1)
             texto_linha = bloco.text() if bloco.isValid() else ""
             nome_modulo = extrair_modulo_da_linha(texto_linha)
-            if nome_modulo:
-                msg_traduzida = f"Módulo '{nome_modulo}' não encontrado"
-                if modulo_em_stdlib(nome_modulo) or modulo_em_venv(nome_modulo, proj):
-                    # Módulo existe mas não foi importado (warning de nome)
-                    pode_importar = True
-                else:
-                    # Módulo não instalado na .venv
-                    pode_instalar = True
+            if not nome_modulo or not nome_valido(nome_modulo):
+                return False
+            # O import é válido (stdlib, .venv ou projeto): não é erro de
+            # módulo ausente — evita falso positivo e oferta sem sentido.
+            if (modulo_em_stdlib(nome_modulo)
+                    or modulo_em_venv(nome_modulo, proj)
+                    or modulo_em_projeto(nome_modulo, proj)):
+                return False
+            msg_traduzida = f"Módulo '{nome_modulo}' não encontrado"
+            pode_instalar = True
         else:
             # Erro de lint — tenta extrair nome indefinido do pyflakes
             nome_modulo = extrair_nome_undefined(raw)
-            if nome_modulo:
-                if modulo_em_stdlib(nome_modulo) or modulo_em_venv(nome_modulo, proj):
+            if not nome_modulo or not nome_valido(nome_modulo):
+                return False
+            if modulo_em_stdlib(nome_modulo) or modulo_em_venv(nome_modulo, proj):
+                stmt_import = f"import {nome_modulo}"
+                pode_importar = True
+                msg_traduzida = f"'{nome_modulo}' não está importado"
+            else:
+                # Procura função/classe/módulo com esse nome no projeto
+                # (Indexador primeiro; varredura AST como reserva).
+                indexador = None
+                try:
+                    if self._editor_host is not None:
+                        _idx = self._editor_host.get_indexer()
+                        if not isinstance(_idx, CapabilityUnavailable):
+                            indexador = _idx
+                except Exception:
+                    indexador = None
+                stmt_projeto = resolver_import_do_projeto(
+                    nome_modulo, proj, indexador,
+                    getattr(self, "file_path", None),
+                )
+                if stmt_projeto:
+                    stmt_import = stmt_projeto
                     pode_importar = True
+                    msg_traduzida = f"'{nome_modulo}' não está importado"
                 else:
-                    pode_instalar = True
+                    # Só oferece instalar quando o nome parece um módulo
+                    # (uso com ponto: requests.get(), os.path) — erro de
+                    # digitação numa função (prin, minhs_func) não vira
+                    # oferta de instalar pacote.
+                    bloco = self.document().findBlockByNumber(linha - 1)
+                    texto_linha = bloco.text() if bloco.isValid() else ""
+                    if usado_como_modulo(texto_linha, nome_modulo):
+                        pode_instalar = True
 
         if not (nome_modulo and (pode_importar or pode_instalar)):
             return False
@@ -1058,6 +1092,7 @@ class CodeEditor(_EditorAcoesMixin, _EditorDobramentoMixin, QPlainTextEdit):
         popup.mostrar(
             pos_global, msg_traduzida, nome_modulo,
             pode_importar, pode_instalar, pip_path, linha,
+            stmt_import=stmt_import,
         )
         return True
 

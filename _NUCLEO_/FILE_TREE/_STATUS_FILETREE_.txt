@@ -210,3 +210,10 @@ PROBLEMAS CONHECIDOS  ⚠️
    tree podia não ser idêntico ao pai devolvido pelos itens da raiz; a
    comparação só por igualdade somava um nível e desalinhava os arquivos da
    raiz em relação às pastas.
+
+--- 2026-12-18: Nível da árvore calculado pelo caminho relativo ---
+✅ _modelo.py _ArvoreArquivos._nivel(): passa a calcular o nível pelo
+   caminho relativo à raiz no modelo fonte (arquivo solto da raiz = 0, filho
+   de pasta = 1). Mantém _pais_ate_raiz() como reserva. Assim o recuo dos
+   arquivos da raiz não depende de o parent() do proxy ser igual ao
+   rootIndex() — no Windows o proxy devolvia um nível a mais nos arquivos.

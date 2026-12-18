@@ -305,24 +305,30 @@ class _ThreadValidador(_ThreadSegura):
         for lineno, linha in enumerate(codigo.splitlines(), start=1):
             if not linha.strip().startswith(("import ", "from ")):
                 continue
-            m = re.match(r"^\s*from\s+(\S+)\s+import\s+(.+)$", linha)
+            m = re.match(r"^\s*from\s+([A-Za-z_][\w.]*)\s+import\s+(.+)$", linha)
             if m:
                 raiz = m.group(1).split(".")[0]
                 if not self._modulo_existe(raiz, 0):
                     resultado[lineno] = "error"
                 else:
                     for nome_raw in m.group(2).split(","):
-                        partes = nome_raw.strip().split()
-                        if not partes:
+                        m_nome = re.match(r"\s*([A-Za-z_]\w*)", nome_raw)
+                        if not m_nome:
                             continue
-                        nome = partes[0]
-                        if nome and nome != "*" and not self._nome_existe(nome, m.group(1)):
+                        nome = m_nome.group(1)
+                        if nome != "*" and not self._nome_existe(nome, m.group(1)):
                             resultado.setdefault(lineno, "warning")
                 continue
             m = re.match(r"^\s*import\s+(.+)$", linha)
             if m:
                 for parte in m.group(1).split(","):
-                    raiz = parte.strip().split()[0].split(".")[0]
+                    # Nome só com identificador/dígitos/pontos: evita casar
+                    # restos colados na linha (ex.: "os\\nimport" quando o
+                    # arquivo tem \\n literal).
+                    m_mod = re.match(r"\s*([A-Za-z_][\w.]*)", parte)
+                    if not m_mod:
+                        continue
+                    raiz = m_mod.group(1).split(".")[0]
                     if raiz and not self._modulo_existe(raiz, 0):
                         resultado[lineno] = "error"
 
@@ -368,7 +374,9 @@ class ValidadorImports(QObject):
         self._encerrando = False
         editor.textChanged.connect(self._agendar)
         editor.cursorPositionChanged.connect(self._reaplicar_destaques)
-        editor.viewport().installEventFilter(self)
+        # O clique na linha com import inválido NÃO abre mais o menu QMenu
+        # "Instalar via pip": o PopupQuickFix (hover/cursor) é o único popup
+        # de import/instalação. Evita os dois popups sobrepostos.
 
     # ── API pública ───────────────────────────────────────────────────
 
@@ -581,7 +589,7 @@ class ValidadorImports(QObject):
                 continue
 
             # from X import Y, Z
-            m = re.match(r"^\s*from\s+(\S+)\s+import\s+(.+)$", linha)
+            m = re.match(r"^\s*from\s+([A-Za-z_][\w.]*)\s+import\s+(.+)$", linha)
             if m:
                 modulo_full = m.group(1)
                 raiz        = modulo_full.split(".")[0]
@@ -617,7 +625,10 @@ class ValidadorImports(QObject):
             m = re.match(r"^\s*import\s+(.+)$", linha)
             if m:
                 for parte in m.group(1).split(","):
-                    raiz = parte.strip().split()[0].split(".")[0]
+                    m_mod = re.match(r"\s*([A-Za-z_][\w.]*)", parte)
+                    if not m_mod:
+                        continue
+                    raiz = m_mod.group(1).split(".")[0]
                     if not raiz:
                         continue
                     ok = self._modulo_existe(raiz, 0, projeto, venv)
@@ -913,25 +924,25 @@ class ValidadorImports(QObject):
         """
         if tipo == "warning":
             # sublinha o nome após "import" (ex: vai_tomar_no_cu)
-            m = re.match(r"^(\s*from\s+\S+\s+import\s+)(\S+)", texto)
+            m = re.match(r"^(\s*from\s+\S+\s+import\s+)([A-Za-z_]\w*)", texto)
             if m:
                 inicio = len(m.group(1))
-                fim    = inicio + len(m.group(2).rstrip(","))
+                fim    = inicio + len(m.group(2))
 
                 return inicio, fim
 
-        # error: sublinha o módulo
-        m = re.match(r"^(\s*from\s+)(\S+)", texto)
+        # error: sublinha o módulo (só identificador/pontos)
+        m = re.match(r"^(\s*from\s+)([A-Za-z_][\w.]*)", texto)
         if m:
             inicio = len(m.group(1))
             fim    = inicio + len(m.group(2))
 
             return inicio, fim
 
-        m = re.match(r"^(\s*import\s+)(\S+)", texto)
+        m = re.match(r"^(\s*import\s+)([A-Za-z_][\w.]*)", texto)
         if m:
             inicio = len(m.group(1))
-            fim    = inicio + len(m.group(2).rstrip(","))
+            fim    = inicio + len(m.group(2))
 
             return inicio, fim
 

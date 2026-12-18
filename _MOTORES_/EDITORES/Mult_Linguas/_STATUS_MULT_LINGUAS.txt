@@ -259,3 +259,10 @@
    fechamento com str.find (sem compilar regex a cada linha).
 ✅ Python/realce.py: aplicar_tema(tema, rehighlight=True); o construtor passa
    rehighlight=False para não realçar duas vezes ao instalar o highlighter.
+
+--- 2026-12-18: Validador sem menu duplicado e regex de identificador ---
+✅ Python/validador.py: removido editor.viewport().installEventFilter(self) —
+   o QMenu "Instalar via pip" não aparece mais sobre o PopupQuickFix.
+✅ _regex / _localizar_modulo_na_linha / _verificar_por_regex: módulo extraído
+   com [A-Za-z_][\w.]*; linha colada ("import os\nimport tkinter...") reconhece
+   "os" (stdlib) em vez de "os\nimport".

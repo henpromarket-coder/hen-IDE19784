@@ -314,3 +314,9 @@ HISTÓRICO RECENTE
   que reconhece a raiz também pelo caminho no modelo fonte. Corrige o recuo
   dos arquivos da raiz em relação às pastas.
 - Indentação usada pelo painel: 16px.
+
+- 2026-12-18 (reforço): _ArvoreArquivos._nivel() calcula o nível por
+  os.path.relpath(caminho, caminho_raiz) — 0 para filhos diretos da raiz,
+  1 para filhos de pasta — e só cai em _pais_ate_raiz() se o caminho não
+  existir. Garante que arquivos soltos da raiz fiquem alinhados às pastas
+  da raiz mesmo quando o parent() do proxy não é idêntico ao rootIndex().

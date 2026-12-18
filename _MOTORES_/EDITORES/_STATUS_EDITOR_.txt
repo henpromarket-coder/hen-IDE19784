@@ -572,3 +572,39 @@ Sessão — Desacoplamento pelo contrato EditorHost
    (coluna única _codigo ou lado a lado _depois); _PainelCodigoDiff.
    ir_para_linha_atual() acha a linha pelo _numeros_depois, com fallback para
    linhas removidas/fora do fim, e centraliza com setTextCursor + centerCursor.
+
+--- 2026-12-18: Um popup só e quick-fix de import do projeto ---
+✅ Autocomplete/quick_fix.py:
+   • Novo nome_valido() — identificador simples (rejeita lixo colado, ex.: "os\nimport").
+   • Novo modulo_em_projeto() e resolver_import_do_projeto(): procura função/
+     classe no Indexador (buscar_definicao), com varredura AST de reserva;
+     gera "from modulo import Nome" (ou "import modulo" se for arquivo/pacote
+     do projeto). Definição no próprio arquivo não gera import.
+   • PopupQuickFix.mostrar(..., stmt_import=...): o botão mostra e insere o
+     import resolvido (import X ou from X import Y), sem duplicar.
+✅ Editor/__init__.py (_avaliar_e_mostrar_quick_fix):
+   • Nome indefinido: stdlib/.venv → "import X"; senão procura no projeto →
+     "from modulo import X"; só oferece instalar se não existir em lugar nenhum.
+   • Import inválido: se o módulo existe (stdlib/.venv/projeto) não mostra popup
+     (era falso positivo); se não existe, oferece instalar.
+✅ Mult_Linguas/Python/validador.py:
+   • Removido o installEventFilter do viewport — o QMenu "Instalar via pip" não
+     abre mais junto com o PopupQuickFix. Um único popup (o PopupQuickFix).
+   • Fallback regex (_regex, _localizar_modulo_na_linha, _verificar_por_regex)
+     usa padrão de identificador [A-Za-z_][\w.]*: linha com "\n" literal
+     ("import os\nimport tkinter...") extrai "os" e não "os\nimport".
+✅ Autocomplete/quick_fix.py (_ao_instalar_concluido): instalação pelo popup
+   agora lê stdout+stderr do pip, grava o pacote (nome + versão) em
+   .hen/pacots_instal.json via hen_pacotes_util.registrar() — o mesmo JSON do
+   Gerenciador de Pacotes e do terminal — e chama
+   host.refresh_package_manager() para atualizar a aba Pacotes.
+✅ Quick-fix (quick_fix.py + Editor/__init__.py), 2026-12-18:
+   • usado_como_modulo(): undefined name só oferece "Instalar" quando o nome
+     aparece com ponto na linha (requests.get(), os.path) — erro de digitação
+     (prin, minha_funcao) não gera oferta de instalar.
+   • resolver_stmt_modulo_projeto(): módulo em subpasta vira "from pasta import
+     utils" / "from a.b import utils"; na raiz continua "import utils".
+     Prefere o mais perto do arquivo atual.
+   • Pip do PopupQuickFix agora abre a aba de log (open_pip_log), lê a saída
+     em tempo real (MergedChannels + readyRead), chama ao_concluir() e grava
+     versão + refresh do painel de Pacotes.
